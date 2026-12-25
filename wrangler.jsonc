@@ -4,6 +4,14 @@
   "main": "cloudflare/worker.mjs",
   "compatibility_date": "2026-11-01",
   "build": { "command": "node cloudflare/build.mjs" },
+  // The domain keeps its records, which still name Vercel, and these routes answer before them. Taking the routes
+  // away puts Vercel back at once. While the mail password is not at Cloudflare, /api/* has a route of its own
+  // with no Worker, so the contact form goes on working at Vercel.
+  "routes": [
+    { "pattern": "rjstreecare.com/*", "zone_name": "rjstreecare.com" },
+    { "pattern": "www.rjstreecare.com/*", "zone_name": "rjstreecare.com" }
+  ],
+  "workers_dev": true,
   "compatibility_flags": ["nodejs_compat"],
   // The mailbox is on the contact page. Its password, CONTACT_EMAIL_APP_PASSWORD, is a secret kept at Cloudflare.
   "vars": { "CONTACT_EMAIL_USER": "info@rjstreecare.com" },
