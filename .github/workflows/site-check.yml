@@ -1,0 +1,48 @@
+name: Site check
+
+# Looks at rjstreecare.com every six hours, from outside, and fails when something is
+# wrong, so GitHub emails the owner. The pages moved to Cloudflare on Dec 25, 2026: a
+# month without a failure here is what says the old copy at Vercel can go.
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  look:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Look at it as a visitor does
+        shell: bash
+        run: |
+          site=rjstreecare.com bad=0
+          get() { curl -sSL -m 20 -A 'Mozilla/5.0 (site check)' "$@" 2>&1; }
+          # Three tries, so one lost packet isn't an alarm.
+          check() {
+            local what=$1; shift
+            for try in 1 2 3; do
+              if "$@"; then echo "ok   $what"; return; fi
+              sleep $((try * 5))
+            done
+            echo "::error::$what"; bad=1
+          }
+          has() { [[ $(get "$1") == *"$2"* ]]; }
+          cloudflare() { local h; h=$(get -I https://$site/ | tr 'A-Z' 'a-z'); [[ $h == *'server: cloudflare'* && $h != *x-vercel* ]]; }
+          secure() { [[ $(curl -s -m 20 -o /dev/null -w '%{redirect_url}' http://$site/) == https://$site/ ]]; }
+          form() { [[ $(get -X POST -H 'content-type: application/json' -d '{}' https://$site/api/contact) == *'phone number or email'* ]]; }
+          mail() { [[ $(get "https://dns.google/resolve?name=$site&type=MX") == *mx.zoho.com* ]]; }
+          certificate() { echo | openssl s_client -servername $site -connect $site:443 2> /dev/null | openssl x509 -noout -checkend 1209600 > /dev/null; }
+
+          check 'the home page opens' has https://$site/ "Tree Care"
+          check 'the www address opens' has https://www.$site/ "Tree Care"
+          check 'the contact page opens' has https://$site/contact.html "Tree Care"
+          check 'Cloudflare serves the pages' cloudflare
+          check 'http goes to https' secure
+          check 'the contact form answers' form
+          check 'mail still goes to Zoho' mail
+          check 'the certificate has two weeks left' certificate
+          exit $bad
