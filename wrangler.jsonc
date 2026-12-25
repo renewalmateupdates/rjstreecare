@@ -5,12 +5,14 @@
   "compatibility_date": "2026-11-01",
   "build": { "command": "node cloudflare/build.mjs" },
   "compatibility_flags": ["nodejs_compat"],
+  // The mailbox is on the contact page. Its password, CONTACT_EMAIL_APP_PASSWORD, is a secret kept at Cloudflare.
+  "vars": { "CONTACT_EMAIL_USER": "info@rjstreecare.com" },
   "assets": {
     "directory": "dist",
     "binding": "ASSETS",
     // Every address keeps its .html, as Google knows it.
     "html_handling": "none",
-    "not_found_handling": "none",
+    "not_found_handling": "404-page",
     "run_worker_first": ["/", "/api/*", "/video/*"]
   }
 }
